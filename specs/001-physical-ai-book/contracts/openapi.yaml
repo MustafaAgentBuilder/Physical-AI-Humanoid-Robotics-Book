@@ -1,0 +1,799 @@
+openapi: 3.1.0
+info:
+  title: "Physical AI & Humanoid Robotics Textbook API"
+  description: "FastAPI backend for educational content with OLIVIA AI assistant, personalization, and multi-language translation"
+  version: "1.0.0"
+  contact:
+    name: "Claude Code Generated"
+    url: "https://github.com/user/Physical-AI-Humanoid-Robotics-Book"
+  license:
+    name: "MIT"
+    url: "https://opensource.org/licenses/MIT"
+
+servers:
+  - url: "http://localhost:8000"
+    description: "Development server"
+  - url: "https://physical-ai-textbook.railway.app"
+    description: "Production server"
+
+tags:
+  - name: "Authentication"
+    description: "OAuth authentication and user management"
+  - name: "Chat"
+    description: "OLIVIA AI assistant with streaming responses"
+  - name: "Personalization"
+    description: "Content adaptation based on user profile"
+  - name: "Translation"
+    description: "Multi-language translation support"
+  - name: "Quiz"
+    description: "Chapter assessments and progress tracking"
+
+paths:
+  /auth/signup:
+    post:
+      tags:
+        - auth
+      summary: "Complete OAuth signup with profile questions"
+      operationId: "signupUser"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - provider
+                - code
+              properties:
+                provider:
+                  type: string
+                  enum: [google, github, discord]
+                  description: "OAuth provider"
+                  example: "google"
+                code:
+                  type: string
+                  description: "OAuth authorization code from provider"
+                  example: "4/0AX_xxxxxxxxxxxxxxxxxxxxxx"
+      responses:
+        '201':
+          description: "User successfully created"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                  $ref: '#/components/schemas/User'
+                  access_token:
+                    type: string
+                    description: "JWT access token"
+                  refresh_token:
+                    type: string
+                    description: "JWT refresh token"
+                  expires_in:
+                    type: integer
+                    description: "Token expiration time in seconds"
+                  profile_questions:
+                    type: object
+                    properties:
+                      software_background:
+                        type: string
+                        enum: [yes, no, some_experience]
+                      hardware_experience:
+                        type: string
+                        enum: [yes, no, some_experience]
+        '400':
+          description: "Invalid OAuth code or provider"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/login:
+    post:
+      tags:
+        - auth
+      summary: "Exchange OAuth code for JWT tokens"
+      operationId: "loginUser"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - provider
+                - code
+              properties:
+                provider:
+                  type: string
+                  enum: [google, github, discord]
+                  description: "OAuth provider"
+                  example: "github"
+                code:
+                  type: string
+                  description: "OAuth authorization code from provider"
+                  example: "1234567890abcdef"
+      responses:
+        '200':
+          description: "Login successful"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                  $ref: '#/components/schemas/User'
+                  access_token:
+                    type: string
+                    description: "JWT access token"
+                  refresh_token:
+                    type: string
+                    description: "JWT refresh token"
+                  expires_in:
+                    type: integer
+                    description: "Token expiration time in seconds"
+        '400':
+          description: "Invalid OAuth code or provider"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/refresh:
+    post:
+      tags:
+        - auth
+      summary: "Refresh JWT access token"
+      operationId: "refreshToken"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - refresh_token
+              properties:
+                refresh_token:
+                  type: string
+                  description: "JWT refresh token"
+                  example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ..."
+      responses:
+        '200':
+          description: "Token refreshed successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token:
+                    type: string
+                    description: "New JWT access token"
+                  refresh_token:
+                    type: string
+                    description: "New JWT refresh token"
+                  expires_in:
+                    type: integer
+                    description: "Token expiration time in seconds"
+        '401':
+          description: "Invalid or expired refresh token"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/logout:
+    post:
+      tags:
+        - auth
+      summary: "Logout user and invalidate tokens"
+      operationId: "logoutUser"
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: "Logout successful"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Successfully logged out"
+        '401':
+          description: "Invalid token"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/profile:
+    get:
+      tags:
+        - auth
+      summary: "Get current user profile"
+      operationId: "getUserProfile"
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: "User profile retrieved"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    patch:
+      tags:
+        - auth
+      summary: "Update user profile"
+      operationId: "updateUserProfile"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                software_background:
+                  type: string
+                  enum: [yes, no, some_experience]
+                  description: "Programming experience"
+                hardware_experience:
+                  type: string
+                  enum: [yes, no, some_experience]
+                  description: "Robotics hardware experience"
+      responses:
+        '200':
+          description: "Profile updated successfully"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: "Invalid profile data"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /chat/stream:
+    post:
+      tags:
+        - chat
+      summary: "Stream OLIVIA AI assistant responses via Server-Sent Events"
+      operationId: "streamChatResponse"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - message
+              properties:
+                message:
+                  type: string
+                  description: "User message to OLIVIA"
+                  example: "Explain ROS 2 publishers in simple terms"
+                page_id:
+                  type: string
+                  description: "Current lesson/page identifier"
+                  example: "module1-ros2/chapter1/lesson1"
+                highlighted_text:
+                  type: string
+                  description: "User-highlighted text for priority RAG search"
+                  example: "A ROS 2 publisher sends messages over a topic"
+      responses:
+        '200':
+          description: "Streaming chat response"
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                example: |
+                  data: {"id": "msg_1", "content": "A ROS 2 publisher is like a radio station..."}
+
+                  data: {"id": "msg_2", "content": "It broadcasts messages..."}
+
+                  data: {"id": "msg_3", "content": "You can visualize topics..."}
+
+        '401':
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: "Rate limit exceeded"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /personalize:
+    post:
+      tags:
+        - personalization
+      summary: "Generate or fetch personalized lesson content"
+      operationId: "personalizeContent"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - page_id
+              properties:
+                page_id:
+                  type: string
+                  description: "Lesson/page identifier"
+                  example: "module1-ros2/chapter1/lesson1"
+                regenerate:
+                  type: boolean
+                  description: "Force regeneration of cached content"
+                  default: false
+      responses:
+        '200':
+          description: "Personalized content generated or retrieved"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  content:
+                  type: string
+                  description: "Personalized lesson content in MDX format"
+                  proficiency_level:
+                    type: string
+                    enum: [A1-A2, B1-B2, C1-C2]
+                    description: "CEFR proficiency level applied"
+                  cached:
+                    type: boolean
+                    description: "True if content was from cache"
+                  generated_at:
+                    type: string
+                    format: date-time
+                    description: "Content generation timestamp"
+        '401':
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: "Page not found"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /translate:
+    post:
+      tags:
+        - translation
+      summary: "Generate or fetch translated lesson content"
+      operationId: "translateContent"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - page_id
+                - language
+                - version
+              properties:
+                page_id:
+                  type: string
+                  description: "Lesson/page identifier"
+                  example: "module1-ros2/chapter1/lesson1"
+                language:
+                  type: string
+                  enum: [ru, zh, de, es, ur]
+                  description: "Target language code"
+                  example: "ru"
+                version:
+                  type: string
+                  enum: [original, personalized]
+                  description: "Translate original or personalized content"
+                  example: "personalized"
+                regenerate:
+                  type: boolean
+                  description: "Force regeneration of cached translation"
+                  default: false
+      responses:
+        '200':
+          description: "Translation generated or retrieved"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  content:
+                  type: string
+                  description: "Translated lesson content in MDX format"
+                  language:
+                    type: string
+                    description: "Target language"
+                  cached:
+                    type: boolean
+                    description: "True if translation was from cache"
+                  generated_at:
+                    type: string
+                    format: date-time
+                    description: "Translation generation timestamp"
+        '401':
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: "Invalid language or version"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /quiz/{chapter_id}:
+    get:
+      tags:
+        - quiz
+      summary: "Get chapter quiz questions"
+      operationId: "getChapterQuiz"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: chapter_id
+          in: path
+          required: true
+          schema:
+            type: string
+            description: "Chapter identifier"
+            example: "module1-ros2/chapter1"
+      responses:
+        '200':
+          description: "Quiz questions retrieved"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  chapter_id:
+                    type: string
+                    description: "Chapter identifier"
+                  questions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/QuizQuestion'
+                  total_questions:
+                    type: integer
+                    description: "Total number of questions"
+                  time_limit:
+                    type: integer
+                    description: "Time limit in minutes"
+                    example: 30
+                  passing_score:
+                    type: integer
+                    description: "Minimum score to pass"
+                    example: 70
+        '401':
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: "Chapter not found"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /quiz/{chapter_id}/submit:
+    post:
+      tags:
+        - quiz
+      summary: "Submit chapter quiz answers"
+      operationId: "submitQuizAnswers"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: chapter_id
+          in: path
+          required: true
+          schema:
+            type: string
+            description: "Chapter identifier"
+            example: "module1-ros2/chapter1"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - answers
+              properties:
+                answers:
+                  type: object
+                  description: "Answers object with question IDs as keys"
+                  example:
+                    question_1: "RELIABLE"
+                    question_2: "BEST_EFFORT"
+                    question_3: "option_c"
+      responses:
+        '200':
+          description: "Quiz submitted and scored"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  score:
+                  type: integer
+                  description: "Quiz score (0-100)"
+                  example: 85
+                  passed:
+                    type: boolean
+                    description: "True if score >= 70"
+                  example: true
+                  attempt_number:
+                    type: integer
+                    description: "Attempt number for this chapter"
+                  example: 2
+                  feedback:
+                    type: object
+                    description: "Detailed feedback for each question"
+                    properties:
+                      question_1:
+                        type: object
+                        properties:
+                          correct:
+                            type: boolean
+                            description: "Whether answer was correct"
+                          explanation:
+                            type: string
+                            description: "Explanation for correct answer"
+                      question_2:
+                        type: object
+                        properties:
+                          correct:
+                            type: boolean
+                          explanation:
+                            type: string
+                  incorrect_answers:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        question_id:
+                          type: string
+                        user_answer:
+                          type: string
+                        correct_answer:
+                          type: string
+                  completed_at:
+                    type: string
+                    format: date-time
+                    description: "Quiz completion timestamp"
+        '401':
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: "Invalid answer format"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /quiz/progress:
+    get:
+      tags:
+        - quiz
+      summary: "Get user quiz progress across all chapters"
+      operationId: "getQuizProgress"
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: "Quiz progress retrieved"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_chapters:
+                    type: integer
+                    description: "Total chapters in course"
+                  completed_chapters:
+                    type: integer
+                    description: "Number of chapters with passing scores"
+                  average_score:
+                    type: number
+                    description: "Average score across all attempts"
+                  progress_percentage:
+                    type: number
+                    description: "Percentage of course completed"
+                  chapter_scores:
+                    type: object
+                    description: "Object with chapter IDs as keys and scores as values"
+                    example:
+                      module1-ros2/chapter1: 85
+                      module1-ros2/chapter2: 92
+        '401':
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  schemas:
+    User:
+      type: object
+      required:
+        - id
+        - email
+        - oauth_provider
+        - oauth_id
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: "Unique user identifier"
+          example: "550e8400-e29b-41d4-a716-446622c05"
+        email:
+          type: string
+          format: email
+          description: "User email address"
+          example: "student@example.com"
+        oauth_provider:
+          type: string
+          enum: [google, github, discord]
+          description: "OAuth provider used"
+          example: "google"
+        oauth_id:
+          type: string
+          description: "Provider-specific user ID"
+          example: "123456789"
+        software_background:
+          type: string
+          enum: [yes, no, some_experience]
+          description: "Programming experience"
+          example: "some_experience"
+        hardware_experience:
+          type: string
+          enum: [yes, no, some_experience]
+          description: "Robotics hardware experience"
+          example: "no"
+        created_at:
+          type: string
+          format: date-time
+          description: "Account creation timestamp"
+          example: "2025-11-28T18:30:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          description: "Profile last updated timestamp"
+          example: "2025-11-28T19:15:00Z"
+
+    UserProfile:
+      type: object
+      properties:
+        software_background:
+          type: string
+          enum: [yes, no, some_experience]
+          description: "Programming experience"
+        hardware_experience:
+          type: string
+          enum: [yes, no, some_experience]
+          description: "Robotics hardware experience"
+
+    QuizQuestion:
+      type: object
+      required:
+        - id
+        - type
+        - question
+        - options
+        - correct_answer
+        - explanation
+      properties:
+        id:
+          type: string
+          description: "Unique question identifier"
+          example: "q1"
+        type:
+          type: string
+          enum: [recall, application, synthesis]
+          description: "Question type: recall (40%), application (40%), synthesis (20%)"
+          example: "recall"
+        question:
+          type: string
+          description: "Question text"
+          example: "What is the default QoS profile for ROS 2 publishers?"
+        options:
+          type: array
+          items:
+            type: string
+          description: "Multiple choice options"
+          example: ["RELIABLE", "BEST_EFFORT", "TRANSIENT_LOCAL", "VOLATILE"]
+        correct_answer:
+          type: string
+          description: "Correct answer identifier"
+          example: "RELIABLE"
+        explanation:
+          type: string
+          description: "Explanation for correct answer"
+          example: "The default is RELIABLE with VOLATILE durability..."
+
+    Error:
+      type: object
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+          description: "Error type"
+          example: "ValidationError"
+        message:
+          type: string
+          description: "Error description"
+          example: "Invalid OAuth provider"
+
+securitySchemes:
+  bearerAuth:
+    type: http
+    scheme: bearer
+    bearerFormat: JWT
+    description: "JWT bearer token authentication"
